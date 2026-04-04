@@ -18,7 +18,8 @@ const defaultCategories = [
   { id: '8', name: 'Subscriptions', emoji: '📱', isNeed: false },
   { id: '9', name: 'EMI', emoji: '🏦', isNeed: true },
   { id: '10', name: 'Investment', emoji: '💰', isNeed: true },
-  { id: '11', name: 'Other', emoji: '📦', isNeed: false },
+  { id: '11', name: 'Credit Card Bill', emoji: '💳', isNeed: true },
+  { id: '12', name: 'Other', emoji: '📦', isNeed: false },
 ];
 
 const defaultIncomeCategories = [
@@ -34,6 +35,8 @@ const defaultAccounts: Account[] = [
   { id: 'acc2', name: 'Bank Account', type: 'bank', initialBalance: 0 },
 ];
 
+const defaultPaymentModes = ['UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Cash'];
+
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
@@ -42,6 +45,7 @@ export const useSettingsStore = create<SettingsState>()(
         categories: defaultCategories,
         incomeCategories: defaultIncomeCategories,
         accounts: defaultAccounts,
+        paymentModes: defaultPaymentModes,
         darkMode: true,
       },
       updateSettings: (newSettings) => set((state) => ({

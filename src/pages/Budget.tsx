@@ -7,6 +7,12 @@ import { getMonthYearString } from '../utils/dateHelpers';
 import { formatInr } from '../utils/indianFormat';
 import { setBudget } from '../api/budgets';
 import { isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { AlertTriangle } from 'lucide-react';
 
 export default function Budget() {
   const { user } = useAuthStore();
@@ -38,66 +44,80 @@ export default function Budget() {
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Monthly Budget</h1>
+    <div className="max-w-6xl mx-auto space-y-8 pb-24 md:pb-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Monthly Budget</h1>
+        <p className="text-muted-foreground">Set and track your spending limits for {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}.</p>
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {settings.categories.map(cat => {
           const budget = budgets.find(b => b.category === cat.name);
           const budgetAmount = budget?.amount || 0;
-          const spent = currentMonthExpenses.filter(e => e.category === cat.name).reduce((sum, e) => sum + e.amount, 0);
+          const spent = currentMonthExpenses.filter(e => e.category === cat.name).reduce((sum, e) => sum + (e.myShare ?? e.amount), 0);
           const percent = budgetAmount > 0 ? (spent / budgetAmount) * 100 : 0;
           
-          let progressColor = 'bg-emerald-500';
-          if (percent >= 90) progressColor = 'bg-rose-500';
+          let progressColor = '';
+          if (percent >= 90) progressColor = 'bg-destructive';
           else if (percent >= 70) progressColor = 'bg-yellow-500';
 
           return (
-            <div key={cat.id} className="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-              <div className="flex justify-between items-center mb-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">{cat.emoji}</span>
-                  <h3 className="font-medium text-gray-900 dark:text-white">{cat.name}</h3>
-                </div>
-                {editCategory === cat.name ? (
-                  <div className="flex gap-2">
-                    <input 
-                      type="number" 
-                      value={editAmount}
-                      onChange={(e) => setEditAmount(e.target.value)}
-                      className="w-20 px-2 py-1 text-sm border rounded dark:bg-gray-800 dark:border-gray-700 dark:text-white"
-                      autoFocus
-                    />
-                    <button onClick={() => handleSaveBudget(cat.name)} className="text-xs bg-indigo-600 text-white px-2 py-1 rounded">Save</button>
-                  </div>
-                ) : (
-                  <button 
-                    onClick={() => { setEditCategory(cat.name); setEditAmount(budgetAmount.toString()); }}
-                    className="text-sm text-indigo-600 dark:text-indigo-400 font-medium"
-                  >
-                    {budgetAmount > 0 ? formatInr(budgetAmount) : 'Set Budget'}
-                  </button>
-                )}
-              </div>
-
-              {budgetAmount > 0 && (
-                <div>
-                  <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
-                    <span>Spent: {formatInr(spent)}</span>
-                    <span>{Math.min(percent, 100).toFixed(0)}%</span>
-                  </div>
-                  <div className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                    <div 
-                      className={`h-full ${progressColor} transition-all duration-500`}
-                      style={{ width: `${Math.min(percent, 100)}%` }}
-                    />
-                  </div>
-                  {percent >= 90 && (
-                    <p className="text-xs text-rose-500 mt-2 font-medium">⚠️ Nearing budget limit</p>
+            <Card key={cat.id} className="overflow-hidden">
+              <CardHeader className="pb-2">
+                <div className="flex justify-between items-center">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <span className="text-xl">{cat.emoji}</span>
+                    {cat.name}
+                  </CardTitle>
+                  {editCategory === cat.name ? (
+                    <div className="flex gap-2 items-center">
+                      <Input 
+                        type="number" 
+                        value={editAmount}
+                        onChange={(e) => setEditAmount(e.target.value)}
+                        className="w-24 h-8 text-sm"
+                        autoFocus
+                      />
+                      <Button size="sm" onClick={() => handleSaveBudget(cat.name)}>Save</Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => { setEditCategory(cat.name); setEditAmount(budgetAmount.toString()); }}
+                      className="text-primary font-medium"
+                    >
+                      {budgetAmount > 0 ? formatInr(budgetAmount) : 'Set Budget'}
+                    </Button>
                   )}
                 </div>
-              )}
-            </div>
+              </CardHeader>
+              <CardContent>
+                {budgetAmount > 0 ? (
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Spent: <span className="font-medium text-foreground">{formatInr(spent)}</span></span>
+                      <span className="font-medium">{Math.min(percent, 100).toFixed(0)}%</span>
+                    </div>
+                    <Progress 
+                      value={Math.min(percent, 100)} 
+                      className="h-2" 
+                      indicatorClassName={progressColor}
+                    />
+                    {percent >= 90 && (
+                      <div className="flex items-center gap-1.5 text-xs text-destructive font-medium mt-2">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Nearing budget limit
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-sm text-muted-foreground py-2">
+                    No budget set for this category.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           );
         })}
       </div>

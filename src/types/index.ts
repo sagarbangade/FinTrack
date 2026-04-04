@@ -16,12 +16,14 @@ export interface Expense {
   paymentMode: string; // Legacy support
   accountId?: string; // New: which account this transaction belongs to
   toAccountId?: string; // New: for transfers
+  personName?: string; // New: for lent/borrowed
+  expectedReturnDate?: Timestamp; // New: for lent/borrowed
   isShared: boolean;
   sharedPeople: number;
   myShare: number;
   isNeed: boolean;
   createdAt: Timestamp;
-  type?: 'expense' | 'income' | 'transfer';
+  type?: 'expense' | 'income' | 'transfer' | 'lent' | 'borrowed';
 }
 
 export interface RecurringExpense {
@@ -73,6 +75,7 @@ export interface UserSettings {
   categories: Category[];
   incomeCategories?: Category[];
   accounts?: Account[];
+  paymentModes?: string[];
   geminiApiKey?: string;
   darkMode: boolean;
 }

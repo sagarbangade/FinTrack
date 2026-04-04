@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { LogOut, User, Moon, Sun, Download } from 'lucide-react';
+import { LogOut, User, Moon, Sun, Download, Key, Palette, Database } from 'lucide-react';
 import { exportToCsv } from '../utils/csvExport';
 import { useExpenseStore } from '../store/useExpenseStore';
 import { toast } from 'react-hot-toast';
 import { CategoryManager } from '../components/CategoryManager';
+import { RecurringManager } from '../components/RecurringManager';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function Settings() {
   const { settings, updateSettings } = useSettingsStore();
@@ -19,86 +27,130 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8 pb-24 md:pb-6">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
-
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-          <User className="w-5 h-5 text-indigo-500" />
-          Profile
-        </h2>
-        <div className="flex items-center gap-4 mb-6">
-          {user?.photoURL ? (
-            <img src={user.photoURL} alt="Profile" className="w-16 h-16 rounded-full" referrerPolicy="no-referrer" />
-          ) : (
-            <div className="w-16 h-16 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-xl font-bold">
-              {user?.displayName?.charAt(0) || 'U'}
-            </div>
-          )}
-          <div>
-            <p className="text-lg font-medium text-gray-900 dark:text-white">{user?.displayName}</p>
-            <p className="text-gray-500 dark:text-gray-400">{user?.email}</p>
-          </div>
-        </div>
-        <button 
-          onClick={logout}
-          className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-medium hover:bg-rose-50 dark:hover:bg-rose-900/30 px-4 py-2 rounded-lg transition-colors"
-        >
-          <LogOut className="w-4 h-4" />
-          Sign Out
-        </button>
+    <div className="max-w-4xl mx-auto space-y-8 pb-24 md:pb-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Settings</h1>
+        <p className="text-muted-foreground">Manage your account settings and preferences.</p>
       </div>
 
-      <CategoryManager />
+      <Tabs defaultValue="profile" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-grid">
+          <TabsTrigger value="profile">Profile & Preferences</TabsTrigger>
+          <TabsTrigger value="data">Data & Categories</TabsTrigger>
+        </TabsList>
 
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 p-6 space-y-6">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white">Preferences</h2>
-        
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-medium text-gray-900 dark:text-white">Dark Mode</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Toggle dark theme</p>
-          </div>
-          <button 
-            onClick={() => updateSettings({ darkMode: !settings.darkMode })}
-            className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300"
-          >
-            {settings.darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
-        </div>
+        <TabsContent value="profile" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <User className="w-5 h-5 text-primary" />
+                Profile
+              </CardTitle>
+              <CardDescription>Your personal information and account details.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center gap-4">
+                <Avatar className="h-16 w-16">
+                  <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || 'User'} referrerPolicy="no-referrer" />
+                  <AvatarFallback className="text-xl bg-primary/10 text-primary">
+                    {user?.displayName?.charAt(0) || 'U'}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="text-lg font-medium">{user?.displayName}</p>
+                  <p className="text-muted-foreground">{user?.email}</p>
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button variant="destructive" onClick={logout} className="gap-2">
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </Button>
+            </CardFooter>
+          </Card>
 
-        <div className="border-t border-gray-100 dark:border-gray-800 pt-6">
-          <p className="font-medium text-gray-900 dark:text-white mb-2">Gemini API Key</p>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Required for AI insights. Stored locally in your browser.</p>
-          <div className="flex gap-2">
-            <input 
-              type="password" 
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="AIzaSy..."
-              className="flex-1 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
-            />
-            <button 
-              onClick={handleSaveApiKey}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
-            >
-              Save
-            </button>
-          </div>
-        </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Palette className="w-5 h-5 text-primary" />
+                Appearance
+              </CardTitle>
+              <CardDescription>Customize how the app looks.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className="text-base">Dark Mode</Label>
+                  <p className="text-sm text-muted-foreground">Toggle dark theme</p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Sun className="h-4 w-4 text-muted-foreground" />
+                  <Switch 
+                    checked={settings.darkMode} 
+                    onCheckedChange={(checked) => updateSettings({ darkMode: checked })} 
+                  />
+                  <Moon className="h-4 w-4 text-muted-foreground" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-        <div className="border-t border-gray-100 dark:border-gray-800 pt-6">
-          <p className="font-medium text-gray-900 dark:text-white mb-2">Data Export</p>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">Download all your transactions as a CSV file.</p>
-          <button 
-            onClick={() => exportToCsv(expenses, 'fintrack-export.csv')}
-            className="flex items-center gap-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            Export CSV
-          </button>
-        </div>
-      </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Key className="w-5 h-5 text-primary" />
+                API Keys
+              </CardTitle>
+              <CardDescription>Manage external service integrations.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="gemini-key">Gemini API Key</Label>
+                <p className="text-sm text-muted-foreground">Required for AI insights. Stored locally in your browser.</p>
+                <div className="flex gap-2">
+                  <Input 
+                    id="gemini-key"
+                    type="password" 
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="AIzaSy..."
+                    className="flex-1"
+                  />
+                  <Button onClick={handleSaveApiKey}>Save</Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="data" className="space-y-6">
+          <CategoryManager />
+          <RecurringManager />
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Database className="w-5 h-5 text-primary" />
+                Data Management
+              </CardTitle>
+              <CardDescription>Export or manage your financial data.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className="text-base">Export Data</Label>
+                  <p className="text-sm text-muted-foreground">Download all your transactions as a CSV file.</p>
+                </div>
+                <Button variant="outline" onClick={() => exportToCsv(expenses, 'fintrack-export.csv')} className="gap-2">
+                  <Download className="w-4 h-4" />
+                  Export CSV
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

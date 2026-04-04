@@ -17,11 +17,17 @@ interface EditTransactionModalProps {
 
 export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOpen, onClose, transaction }) => {
   const { user } = useAuthStore();
-  const { settings } = useSettingsStore();
-  const [type, setType] = useState<'expense' | 'income' | 'transfer'>('expense');
-  const { register, handleSubmit, reset, watch, setValue, control } = useForm();
+  const { settings, updateSettings } = useSettingsStore();
+  const [type, setType] = useState<'expense' | 'income' | 'transfer' | 'lent' | 'borrowed'>('expense');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [isCreatingPaymentMode, setIsCreatingPaymentMode] = useState(false);
+  const [newPaymentModeName, setNewPaymentModeName] = useState('');
+  const { register, handleSubmit, reset, watch, setValue, control, formState: { errors } } = useForm();
 
   const accounts = settings.accounts || [];
+  const paymentModes = settings.paymentModes || ['UPI', 'Credit Card', 'Debit Card', 'Net Banking', 'Cash'];
 
   useEffect(() => {
     if (transaction && isOpen) {
@@ -35,6 +41,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
       setValue('toAccountId', transaction.toAccountId || '');
       setValue('isShared', transaction.isShared);
       setValue('sharedPeople', transaction.sharedPeople);
+      setValue('personName', transaction.personName || '');
+      setValue('expectedReturnDate', transaction.expectedReturnDate ? transaction.expectedReturnDate.toDate() : null);
     }
   }, [transaction, isOpen, setValue]);
 
@@ -46,10 +54,12 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
       return;
     }
 
+    setIsSubmitting(true);
+
     try {
-      await updateExpense(user.uid, transaction.id, {
+      const expenseData: any = {
         amount: Number(data.amount),
-        category: type === 'transfer' ? 'Transfer' : data.category,
+        category: type === 'transfer' ? 'Transfer' : (type === 'lent' ? 'Lent' : (type === 'borrowed' ? 'Borrowed' : data.category)),
         note: data.note || '',
         paymentMode: data.paymentMode || 'UPI',
         accountId: data.accountId || undefined,
@@ -60,13 +70,36 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
         isNeed: type === 'expense' ? (settings.categories.find(c => c.name === data.category)?.isNeed ?? true) : false,
         date: data.date ? new Date(data.date) : new Date() as any,
         type: type
-      });
+      };
+
+      if ((type === 'lent' || type === 'borrowed') && data.personName) {
+        expenseData.personName = data.personName;
+      }
+      if ((type === 'lent' || type === 'borrowed') && data.expectedReturnDate) {
+        expenseData.expectedReturnDate = new Date(data.expectedReturnDate);
+      } else if (type === 'lent' || type === 'borrowed') {
+        expenseData.expectedReturnDate = null; // Clear if removed
+      }
+
+      await updateExpense(user.uid, transaction.id, expenseData);
       onClose();
-      toast.success(type === 'transfer' ? 'Transfer updated successfully!' : type === 'expense' ? 'Expense updated successfully!' : 'Income updated successfully!');
+      toast.success(
+        type === 'transfer' ? 'Transfer updated successfully!' : 
+        type === 'lent' ? 'Lent record updated!' :
+        type === 'borrowed' ? 'Borrowed record updated!' :
+        type === 'expense' ? 'Expense updated successfully!' : 
+        'Income updated successfully!'
+      );
     } catch (error) {
       console.error("Error updating transaction:", error);
       toast.error("Failed to update transaction");
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const onError = () => {
+    toast.error("Please fill all required fields correctly");
   };
 
   const categories = type === 'expense' ? settings.categories : (settings.incomeCategories || []);
@@ -96,51 +129,156 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
               </button>
             </div>
 
-            <div className="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-6">
+            <div className="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-6 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => setType('expense')}
-                className={`flex-1 py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'expense' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
+                className={`flex-1 min-w-[25%] py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'expense' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
               >
                 Expense
               </button>
               <button
                 type="button"
                 onClick={() => setType('income')}
-                className={`flex-1 py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'income' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
+                className={`flex-1 min-w-[25%] py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'income' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
               >
                 Income
               </button>
               <button
                 type="button"
                 onClick={() => setType('transfer')}
-                className={`flex-1 py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'transfer' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
+                className={`flex-1 min-w-[25%] py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'transfer' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
               >
                 Transfer
               </button>
+              <button
+                type="button"
+                onClick={() => setType('lent')}
+                className={`flex-1 min-w-[25%] py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'lent' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
+              >
+                Lent
+              </button>
+              <button
+                type="button"
+                onClick={() => setType('borrowed')}
+                className={`flex-1 min-w-[25%] py-1.5 text-sm font-medium rounded-lg transition-colors ${type === 'borrowed' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
+              >
+                Borrowed
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit, onError)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Amount (₹)</label>
                   <input
                     {...register('amount', { required: true, min: 1 })}
                     type="number"
-                    className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                    className={`w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border ${errors.amount ? 'border-rose-500' : 'border-gray-200 dark:border-gray-700'} rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white`}
                   />
                 </div>
-                {type !== 'transfer' && (
+                {(type === 'lent' || type === 'borrowed') && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Person Name</label>
+                      <input
+                        {...register('personName', { required: true })}
+                        type="text"
+                        placeholder={type === 'lent' ? 'Who did you lend to?' : 'Who did you borrow from?'}
+                        className={`w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border ${errors.personName ? 'border-rose-500' : 'border-gray-200 dark:border-gray-700'} rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Expected Return Date</label>
+                      <Controller
+                        control={control}
+                        name="expectedReturnDate"
+                        render={({ field }) => (
+                          <DatePicker
+                            selected={field.value}
+                            onChange={(date) => field.onChange(date)}
+                            dateFormat="MMM d, yyyy"
+                            placeholderText="Optional"
+                            isClearable
+                            withPortal
+                            className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                          />
+                        )}
+                      />
+                    </div>
+                  </div>
+                )}
+                {type !== 'transfer' && type !== 'lent' && type !== 'borrowed' && (
                   <div>
                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Category</label>
-                    <select
-                      {...register('category', { required: true })}
-                      className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
-                    >
-                      {categories.map(c => (
-                        <option key={c.name} value={c.name}>{c.emoji} {c.name}</option>
-                      ))}
-                    </select>
+                    {isCreatingCategory ? (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="New category name"
+                          value={newCategoryName}
+                          onChange={e => setNewCategoryName(e.target.value)}
+                          className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                          autoFocus
+                        />
+                        <button 
+                          type="button" 
+                          onClick={() => {
+                            if (newCategoryName.trim()) {
+                              const newCat = {
+                                id: Date.now().toString(),
+                                name: newCategoryName.trim(),
+                                emoji: '🏷️',
+                                isNeed: false
+                              };
+                              if (type === 'expense') {
+                                updateSettings({ categories: [...settings.categories, newCat] });
+                              } else {
+                                updateSettings({ incomeCategories: [...(settings.incomeCategories || []), newCat] });
+                              }
+                              setValue('category', newCat.name);
+                              setIsCreatingCategory(false);
+                              setNewCategoryName('');
+                            } else {
+                              setIsCreatingCategory(false);
+                            }
+                          }}
+                          className="px-3 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium"
+                        >
+                          Add
+                        </button>
+                        <button 
+                          type="button" 
+                          onClick={() => {
+                            setIsCreatingCategory(false);
+                            setNewCategoryName('');
+                            setValue('category', transaction?.category || '');
+                          }} 
+                          className="px-3 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-medium"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        {...register('category', { 
+                          required: true,
+                          onChange: (e) => {
+                            if (e.target.value === 'CREATE_NEW') {
+                              setIsCreatingCategory(true);
+                              setValue('category', '');
+                            }
+                          }
+                        })}
+                        className={`w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border ${errors.category ? 'border-rose-500' : 'border-gray-200 dark:border-gray-700'} rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white`}
+                      >
+                        <option value="">Select...</option>
+                        {categories.map(c => (
+                          <option key={c.name} value={c.name}>{c.emoji} {c.name}</option>
+                        ))}
+                        <option value="CREATE_NEW" className="font-medium text-indigo-600 dark:text-indigo-400">+ Create New Category</option>
+                      </select>
+                    )}
                   </div>
                 )}
               </div>
@@ -151,7 +289,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">From Account</label>
                     <select
                       {...register('accountId', { required: true })}
-                      className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                      className={`w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border ${errors.accountId ? 'border-rose-500' : 'border-gray-200 dark:border-gray-700'} rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white`}
                     >
                       <option value="">Select...</option>
                       {accounts.map(a => (
@@ -163,7 +301,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">To Account</label>
                     <select
                       {...register('toAccountId', { required: true })}
-                      className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                      className={`w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border ${errors.toAccountId ? 'border-rose-500' : 'border-gray-200 dark:border-gray-700'} rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white`}
                     >
                       <option value="">Select...</option>
                       {accounts.map(a => (
@@ -176,40 +314,88 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Account</label>
-                    {accounts.length > 0 ? (
-                      <select
-                        {...register('accountId')}
-                        className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
-                      >
-                        <option value="">Select Account...</option>
-                        {accounts.map(a => (
-                          <option key={a.id} value={a.id}>{a.name}</option>
-                        ))}
-                      </select>
+                    <select
+                      {...register('accountId')}
+                      className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                    >
+                      <option value="">Select Account...</option>
+                      {accounts.map(a => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Payment Mode</label>
+                    {isCreatingPaymentMode ? (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="New mode"
+                          value={newPaymentModeName}
+                          onChange={e => setNewPaymentModeName(e.target.value)}
+                          className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                          autoFocus
+                        />
+                        <button 
+                          type="button" 
+                          onClick={() => {
+                            if (newPaymentModeName.trim()) {
+                              const newMode = newPaymentModeName.trim();
+                              updateSettings({ paymentModes: [...paymentModes, newMode] });
+                              setValue('paymentMode', newMode);
+                              setIsCreatingPaymentMode(false);
+                              setNewPaymentModeName('');
+                            } else {
+                              setIsCreatingPaymentMode(false);
+                            }
+                          }}
+                          className="px-3 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium"
+                        >
+                          Add
+                        </button>
+                        <button 
+                          type="button" 
+                          onClick={() => {
+                            setIsCreatingPaymentMode(false);
+                            setNewPaymentModeName('');
+                            setValue('paymentMode', transaction?.paymentMode || 'UPI');
+                          }} 
+                          className="px-3 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl text-sm font-medium"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     ) : (
                       <select
-                        {...register('paymentMode')}
+                        {...register('paymentMode', {
+                          onChange: (e) => {
+                            if (e.target.value === 'CREATE_NEW') {
+                              setIsCreatingPaymentMode(true);
+                              setValue('paymentMode', '');
+                            }
+                          }
+                        })}
                         className="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
                       >
-                        <option value="UPI">UPI</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
-                        <option value="Credit Card">Credit Card</option>
-                        <option value="Debit Card">Debit Card</option>
-                        <option value="Cash">Cash</option>
+                        {paymentModes.map(m => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                        <option value="CREATE_NEW" className="font-medium text-indigo-600 dark:text-indigo-400">+ Create New Mode</option>
                       </select>
                     )}
                   </div>
-                  {type === 'expense' && (
-                    <div className="flex items-center mt-6">
-                      <input
-                        type="checkbox"
-                        {...register('isShared')}
-                        id="editIsShared"
-                        className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
-                      />
-                      <label htmlFor="editIsShared" className="ml-2 text-sm text-gray-700 dark:text-gray-300">Shared Expense</label>
-                    </div>
-                  )}
+                </div>
+              )}
+
+              {type === 'expense' && (
+                <div className="flex items-center mt-2">
+                  <input
+                    type="checkbox"
+                    {...register('isShared')}
+                    id="editIsShared"
+                    className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                  />
+                  <label htmlFor="editIsShared" className="ml-2 text-sm text-gray-700 dark:text-gray-300">Shared Expense</label>
                 </div>
               )}
 
@@ -256,9 +442,10 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({ isOp
 
               <button
                 type="submit"
-                className={`w-full text-white py-3 rounded-xl font-medium transition-colors mt-4 ${type === 'transfer' ? 'bg-blue-600 hover:bg-blue-700' : type === 'expense' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                disabled={isSubmitting}
+                className={`w-full text-white py-3 rounded-xl font-medium transition-colors mt-4 ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''} ${type === 'transfer' ? 'bg-blue-600 hover:bg-blue-700' : type === 'expense' ? 'bg-indigo-600 hover:bg-indigo-700' : type === 'lent' ? 'bg-orange-600 hover:bg-orange-700' : type === 'borrowed' ? 'bg-teal-600 hover:bg-teal-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
               >
-                Update {type === 'transfer' ? 'Transfer' : type === 'expense' ? 'Expense' : 'Income'}
+                {isSubmitting ? 'Updating...' : `Update ${type === 'transfer' ? 'Transfer' : type === 'expense' ? 'Expense' : type === 'lent' ? 'Lent Record' : type === 'borrowed' ? 'Borrowed Record' : 'Income'}`}
               </button>
             </form>
           </motion.div>
